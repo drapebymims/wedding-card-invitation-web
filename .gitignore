@@ -68,3 +68,6 @@ backup/
 
 # Deepwork session state — git-local progress files
 .slim/deepwork/
+
+# foundation-sync backups (tooling output)
+.foundation-sync-backup/
