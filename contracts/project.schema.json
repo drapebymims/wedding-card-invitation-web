@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Foundation generated project",
+  "type": "object",
+  "required": ["schema_version", "name", "frontend", "backend", "services", "features"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+    "frontend": {"enum": [null, "next", "vite"]},
+    "backend": {"type": "boolean"},
+    "services": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}},
+    "tier": {"enum": ["basic", "demo"], "default": "basic"},
+    "features": {"type": "object", "required": ["payments", "uploads", "audit", "crud"], "properties": {
+      "payments": {"type": "array", "uniqueItems": true, "items": {"enum": ["chip", "stripe", "toyyibpay"]}},
+      "uploads": {"type": "boolean"},
+      "audit": {"type": "boolean"},
+      "crud": {"type": "boolean"}
+    }, "additionalProperties": false}
+  },
+  "additionalProperties": false
+}

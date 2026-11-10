@@ -1,53 +1,29 @@
-# Skills in this repo
+# Portable project skills
 
-Two families of skills live here:
+Start at AGENTS.md, then docs/agent-workflow.md. Every task skill is a folder containing
+SKILL.md with name/description frontmatter. A model can read it directly; auto-discovery
+and @skill syntax are optional tool capabilities, not requirements.
 
-## `skills/project/` — our workflow skills
-
-| Skill | When to use |
+| Skill | Task |
 |---|---|
-| `bootstrap-project` | Starting ANY new project — triage nature, pick patterns + design language, scaffold, walk the SOP |
-| `plan-first` | Before any multi-file / DB / infra / risky change (the hard gate) |
-| `api-contract` | Writing or reviewing any Lambda handler, endpoint, or axios service |
-| `design-style` | Choosing/applying a design language for UI work |
-| `serverless-backend` | Writing/reviewing any Lambda service, handler, or shared layer code |
-| `data-migrations` | DB schema changes, migrations, seeds, CHECK constraints, analytics views |
-| `static-frontend` | Building/debugging `apps/web` — static export, Vite SPA, uploads, admin gates |
-| `cognito-auth` | Auth/login/token/callback issues, user pool CLI/Terraform changes |
-| `aws-deploy` | Deploying anything — serverless, Terraform, Amplify, CloudFront, CI/CD |
-| `commit-discipline` | Committing/pushing, branch model, secrets hygiene, logging pain points |
-| `foundation-sync` | Checking staleness vs foundation, pulling improvements, feeding learnings upstream |
+| plan-first | Audit/plan authorized changes and define evidence |
+| bootstrap-project | Profile, brief, scaffold, doctor and setup |
+| serverless-backend | Python SAM handlers/runtime/ZIPs (historical skill name retained) |
+| api-contract | Request/response, ownership and client contract |
+| cognito-auth | Code/PKCE, JWT/client binding, roles and sessions |
+| data-migrations | Checksums, grants, runner and schema ordering |
+| static-frontend | Next/Vite build/freshness/UI verification |
+| aws-deploy | Terraform/SAM/AWS CLI/Amplify and release evidence |
+| commit-discipline | Scope, diff, secrets, commits/PRs/handoff |
+| foundation-sync | Canonical-source checks and append-safe explicit sync |
+| design-style | One language, semantic tokens and accessible components |
 
-The last seven encode every trap from `docs/pain-points.md` (rows 1–71) as load-time
-context, so agents hit the prevention instead of re-deriving the symptom.
-`foundation-sync` additionally runs the distribution loop: derived projects check
-staleness via their `.foundation-sync` stamp (`scripts/share-skills.sh --check .`) and
-feed new traps back upstream append-only.
+To use with any agent, point it at AGENTS.md or copy the workflow **folders** into the
+agent's supported skill directory. Do not copy a nonexistent skills/project/*.md glob.
+Keep their referenced docs/contracts available. Never install all design languages into a
+model's active context: load one chosen language and relevant source files only.
 
-These encode how we work. Copy them into a new project (via `scaffold-project.sh` or the
-`bootstrap-project` skill) and into your agent tools' skills directory (`.opencode/skills/`,
-`~/.agents/skills/`, etc.).
-
-## `skills/design-system/` — vendored design languages (67, MIT)
-
-Curated catalog from [bergside/awesome-design-skills](https://github.com/bergside/awesome-design-skills),
-vendored verbatim. Each `<slug>/` folder contains:
-
-- `SKILL.md` — agent instruction file (load this before UI work)
-- `DESIGN.md` — human reference with machine-readable tokens
-
-See `skills/VENDORED.md` for provenance and re-sync instructions
-(`scripts/sync-design-skills.sh`). Pick per project nature — see `@skill design-style`.
-
-## Installing skills into a project or agent
-
-```bash
-# workflow skills → the project (already done by scaffold-project.sh)
-cp -R skills/project/*.md <project>/.opencode/skills/  # or your agent tools' skills dir
-
-# a design language → make it available to the agent tool
-cp -R skills/design-system/<slug> <project>/.opencode/skills/design-system/
-```
-
-Each skill is a folder with a `SKILL.md` whose `description` frontmatter drives
-auto-discovery. Keep workflow skills in sync with this repo as they evolve.
+The design catalog is vendored MIT content; provenance/license are in VENDORED.md and
+design-system/LICENSE. Do not hand-edit it. Catalog refresh is deliberate and reviewable.
+Canonical distribution requires foundation.repo.json, a clean source commit and explicit
+target paths. A generated project cannot declare its rewritten copy canonical upstream.

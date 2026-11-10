@@ -1,88 +1,43 @@
 name: foundation-sync-check
-# Read-only staleness watchdog: compares this repo's .foundation-sync stamp against
-# the foundation remote HEAD and opens/closes a labeled issue. No push rights needed.
-# Distributed by foundation scripts/share-skills.sh — edit there, then re-sync.
-
+# Read-only scheduled comparison. No issues, messages, pushes or automatic sync.
 on:
   schedule:
-    - cron: "0 3 * * 1" # Mondays 03:00 UTC = 11:00 MYT
+    - cron: '0 3 * * 1'
   workflow_dispatch: {}
-
 permissions:
   contents: read
-  issues: write
-
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Compare stamp vs foundation HEAD
-        id: cmp
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Compare the recorded source revision
+        env:
+          # Optional read-only token for a private foundation source. This repo's
+          # GITHUB_TOKEN generally cannot read another private repository.
+          FOUNDATION_READ_TOKEN: ${{ secrets.FOUNDATION_READ_TOKEN }}
+        shell: bash
         run: |
           set -euo pipefail
-          URL=$(grep -m1 '^url=' .foundation-sync | cut -d= -f2-)
-          LOCAL=$(grep -m1 '^sha=' .foundation-sync | cut -d= -f2-)
-          REMOTE=$(git ls-remote "$URL" refs/heads/main | head -1 | cut -f1)
-          if [ -z "$REMOTE" ]; then echo "::error::cannot reach $URL"; exit 1; fi
-          STALE=$([ "$LOCAL" = "$REMOTE" ] && echo no || echo yes)
-          {
-            echo "stale=$STALE"
-            echo "local=$LOCAL"
-            echo "remote=$REMOTE"
-            echo "url=$URL"
-          } >> "$GITHUB_OUTPUT"
-          echo "synced=$LOCAL foundation=$REMOTE stale=$STALE"
-
-      - name: Open staleness issue
-        if: steps.cmp.outputs.stale == 'yes'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { data: existing } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', labels: 'foundation-sync',
-            });
-            const body = [
-              'Foundation has moved since the last sync.',
-              '',
-              `- Synced at: \`${{ steps.cmp.outputs.local }}\``,
-              `- Foundation HEAD: \`${{ steps.cmp.outputs.remote }}\``,
-              '',
-              'Fix:',
-              '```bash',
-              'cd <foundation-clone>',
-              `scripts/share-skills.sh \${PWD%/*}/${{ github.event.repository.name }}`,
-              '```',
-              '',
-              'Then commit the refreshed skills/docs and close this issue.',
-            ].join('\n');
-            if (existing.length === 0) {
-              await github.rest.issues.create({
-                owner: context.repo.owner, repo: context.repo.repo,
-                title: '⚠️ Foundation sync available',
-                body, labels: ['foundation-sync'],
-              });
-            } else {
-              await github.rest.issues.update({
-                owner: context.repo.owner, repo: context.repo.repo,
-                issue_number: existing[0].number, body,
-              });
-            }
-
-      - name: Close resolved issue
-        if: steps.cmp.outputs.stale == 'no'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { data: existing } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', labels: 'foundation-sync',
-            });
-            for (const issue of existing) {
-              await github.rest.issues.update({
-                owner: context.repo.owner, repo: context.repo.repo,
-                issue_number: issue.number, state: 'closed',
-              });
-            }
+          python3 - <<'PYTHON'
+          import base64, os, pathlib, re, subprocess
+          stamp = dict(line.split('=', 1) for line in pathlib.Path('.foundation-sync').read_text().splitlines() if '=' in line)
+          url, sha = stamp['url'], stamp['sha']
+          if not re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?', url):
+              raise SystemExit('Stamp URL must be an HTTPS GitHub repository; review SSH/local sources manually.')
+          if not re.fullmatch(r'[0-9a-f]{40}', sha): raise SystemExit('Invalid source SHA')
+          env = dict(os.environ, GIT_TERMINAL_PROMPT='0')
+          if env.get('FOUNDATION_READ_TOKEN'):
+              encoded = base64.b64encode(('x-access-token:' + env['FOUNDATION_READ_TOKEN']).encode()).decode()
+              env.update(GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0='AUTHORIZATION: basic ' + encoded)
+          result = subprocess.run(['git', 'ls-remote', '--', url, 'refs/heads/main'], env=env, text=True, capture_output=True)
+          if result.returncode or not result.stdout.strip():
+              raise SystemExit('Cannot read foundation main; configure a source-scoped read credential if private.')
+          remote = result.stdout.split()[0]
+          if stamp.get('pending_merge') == 'yes': raise SystemExit('Local lessons require an append-only manual merge.')
+          if sha != remote: raise SystemExit(f'Foundation update available: recorded {sha}, main {remote}. Review and sync explicit paths.')
+          print('Recorded source matches main; local edits still require review.')
+          PYTHON
